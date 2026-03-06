@@ -1,0 +1,9 @@
+﻿{
+  "secondsPerSlide": 3,
+  "syncEverySec": 2,
+  "slides": [
+    "assets/slide1.png",
+    "assets/slide2.png",
+    "assets/slide3.png"
+  ]
+}

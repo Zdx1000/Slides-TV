@@ -1,0 +1,314 @@
+﻿<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Slides TV</title>
+  <style>
+    :root {
+      --bg-0: #06080f;
+      --bg-1: #0b1222;
+      --panel: rgba(8, 13, 26, 0.74);
+      --line: rgba(166, 184, 216, 0.25);
+      --text: #eef4ff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+      font-family: "Segoe UI", "Trebuchet MS", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1200px 900px at 50% 20%, rgba(53, 88, 165, 0.2), transparent 60%),
+        linear-gradient(160deg, var(--bg-0), var(--bg-1));
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      padding: 14px;
+      overflow: hidden;
+    }
+
+    .stage {
+      position: relative;
+      width: min(97vw, 1920px);
+      aspect-ratio: 16 / 9;
+      max-height: calc(100vh - 28px);
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow:
+        0 24px 64px rgba(0, 0, 0, 0.62),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      background: #000;
+      transform: translateY(4px);
+      opacity: 0;
+      animation: reveal 650ms ease forwards;
+    }
+
+    .stage::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background:
+        linear-gradient(to top, rgba(0, 0, 0, 0.54) 0%, transparent 18%),
+        linear-gradient(to bottom, rgba(0, 0, 0, 0.44) 0%, transparent 18%);
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      opacity: 0;
+      transform: scale(1.03);
+      transition: opacity 380ms ease, transform 6s linear;
+      background: #000;
+    }
+
+    .slide.enter {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .update-badge {
+      position: absolute;
+      right: 16px;
+      bottom: 16px;
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px 8px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background:
+        linear-gradient(180deg, rgba(18, 30, 55, 0.82), rgba(9, 15, 30, 0.82));
+      color: var(--text);
+      backdrop-filter: blur(10px) saturate(120%);
+      font-size: clamp(11px, 0.85vw, 13px);
+      letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+      box-shadow:
+        0 8px 22px rgba(0, 0, 0, 0.36),
+        inset 0 1px 0 rgba(255, 255, 255, 0.16),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.36);
+      overflow: hidden;
+    }
+
+    .update-badge::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex: 0 0 auto;
+      background: radial-gradient(circle at 30% 30%, #b9eeff 0%, #63b5ff 65%, #347dcb 100%);
+      box-shadow:
+        0 0 0 2px rgba(103, 175, 255, 0.22),
+        0 0 14px rgba(95, 178, 255, 0.45);
+    }
+
+    .update-badge::after {
+      content: "";
+      position: absolute;
+      left: 1px;
+      right: 1px;
+      top: 1px;
+      height: 46%;
+      border-radius: 999px;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0));
+    }
+
+    .update-label {
+      color: rgba(206, 222, 252, 0.9);
+      font-weight: 500;
+    }
+
+    .update-time {
+      color: #f7fbff;
+      font-weight: 600;
+    }
+
+    @keyframes reveal {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 700px) {
+      body {
+        padding: 6px;
+      }
+
+      .stage {
+        width: 100%;
+        max-height: calc(100vh - 12px);
+        border-radius: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <img id="slide" class="slide" alt="slide" />
+    <div class="update-badge" aria-live="polite">
+      <span class="update-label">Atualizado</span>
+      <span class="update-time" id="last-sync">--/--/---- --:--:--</span>
+    </div>
+  </main>
+
+  <script>
+    const fallbackConfig = {
+      secondsPerSlide: 3,
+      syncEverySec: 30,
+      slides: [
+        "assets/slide1.png",
+        "assets/slide2.png",
+        "assets/slide3.png"
+      ]
+    };
+
+    const configUrl = "slides.json";
+
+    const elements = {
+      slide: document.getElementById("slide"),
+      lastSync: document.getElementById("last-sync")
+    };
+
+    let slides = [...fallbackConfig.slides];
+    let secondsPerSlide = fallbackConfig.secondsPerSlide;
+    let syncEverySec = fallbackConfig.syncEverySec;
+    let index = 0;
+    let loopTimer = null;
+    let syncTimer = null;
+    let renderToken = 0;
+
+    function cacheBuster(url) {
+      return `${url}${url.includes("?") ? "&" : "?"}v=${Date.now()}`;
+    }
+
+    function normalizeConfig(config) {
+      const rawSlides = Array.isArray(config?.slides) ? config.slides : fallbackConfig.slides;
+      const cleanSlides = rawSlides
+        .map((item) => (typeof item === "string" ? item.trim() : ""))
+        .filter(Boolean);
+
+      return {
+        slides: cleanSlides.length ? cleanSlides : [...fallbackConfig.slides],
+        secondsPerSlide: Math.max(1, Number(config?.secondsPerSlide) || fallbackConfig.secondsPerSlide),
+        syncEverySec: Math.max(1, Number(config?.syncEverySec) || fallbackConfig.syncEverySec)
+      };
+    }
+
+    function sameSlides(a, b) {
+      if (a.length !== b.length) return false;
+      return a.every((item, idx) => item === b[idx]);
+    }
+
+    function formatDateTime(date) {
+      return date.toLocaleString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+    }
+
+    function setLastSync(date) {
+      elements.lastSync.textContent = formatDateTime(date);
+    }
+
+    function showSlide(idx) {
+      if (!slides.length) {
+        elements.slide.classList.remove("enter");
+        elements.slide.removeAttribute("src");
+        return;
+      }
+
+      const token = ++renderToken;
+      const src = slides[idx];
+
+      elements.slide.classList.remove("enter");
+      elements.slide.onload = () => {
+        if (token !== renderToken) return;
+        elements.slide.classList.add("enter");
+      };
+      elements.slide.onerror = () => {
+        if (token !== renderToken) return;
+        elements.slide.classList.add("enter");
+      };
+      elements.slide.src = cacheBuster(src);
+    }
+
+    function nextSlide() {
+      if (!slides.length) return;
+      index = (index + 1) % slides.length;
+      showSlide(index);
+    }
+
+    function restartLoop() {
+      if (loopTimer) clearInterval(loopTimer);
+      loopTimer = setInterval(nextSlide, secondsPerSlide * 1000);
+      showSlide(index);
+    }
+
+    async function loadRemoteConfig() {
+      try {
+        const response = await fetch(cacheBuster(configUrl), { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const remote = await response.json();
+        return normalizeConfig(remote);
+      } catch (_error) {
+        return null;
+      }
+    }
+
+    async function syncConfig() {
+      setLastSync(new Date());
+      const remote = await loadRemoteConfig();
+      if (!remote) return;
+
+      const slidesChanged = !sameSlides(slides, remote.slides);
+      const timingChanged =
+        secondsPerSlide !== remote.secondsPerSlide || syncEverySec !== remote.syncEverySec;
+
+      slides = [...remote.slides];
+      secondsPerSlide = remote.secondsPerSlide;
+      syncEverySec = remote.syncEverySec;
+
+      if (index >= slides.length) index = 0;
+
+      if (slidesChanged) {
+        showSlide(index);
+      }
+
+      if (timingChanged) {
+        restartLoop();
+        if (syncTimer) clearInterval(syncTimer);
+        syncTimer = setInterval(syncConfig, syncEverySec * 1000);
+      }
+    }
+
+    restartLoop();
+    setLastSync(new Date());
+    syncConfig();
+    syncTimer = setInterval(syncConfig, syncEverySec * 1000);
+  </script>
+</body>
+</html>
